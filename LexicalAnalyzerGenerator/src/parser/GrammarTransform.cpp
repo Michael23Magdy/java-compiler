@@ -73,7 +73,6 @@ private:
         return name;
     }
 
-    // True if `from` can derive a sentential form that starts with `target`.
     bool leftReaches(const GrammarSymbol& from, const GrammarSymbol& target) const {
         std::set<GrammarSymbol> seen;
         std::vector<GrammarSymbol> stack{from};
@@ -103,8 +102,6 @@ private:
         }
     }
 
-    // Replaces Ai -> Aj gamma with Aj's bodies, but only when Aj can lead back to Ai.
-    // Substituting anywhere else is legal but only inflates the grammar.
     void substitute(const GrammarSymbol& ai, const GrammarSymbol& aj) {
         auto& alts = g_.productions[ai];
         bool needed = std::any_of(alts.begin(), alts.end(), [&](const Production& p) {
@@ -188,8 +185,6 @@ private:
         }
     }
 
-    // Factors out the longest prefix shared by the first group of alternatives
-    // that start with the same symbol. Returns false when nothing is left to factor.
     bool factorOnce(const GrammarSymbol& a, std::vector<GrammarSymbol>& worklist) {
         const std::vector<Production> alts = g_.productions[a];
         for (size_t i = 0; i < alts.size(); ++i) {
