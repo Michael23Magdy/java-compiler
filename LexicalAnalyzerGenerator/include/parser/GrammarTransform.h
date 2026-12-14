@@ -10,8 +10,8 @@ struct GrammarTransformResult {
 };
 class GrammarTransform {
 public:
-    // TODO(Member 4 / bonus): Eliminate indirect and immediate left recursion, then left-factor.
-    // Preserve language and ordering; create deterministic fresh nonterminal names.
+    // Removes indirect and immediate left recursion, then left-factors.
+    // New nonterminals are named after their source with primes added (E', E'', ...).
     GrammarTransformResult makePredictive(const Grammar& grammar) const;
 };
 }
