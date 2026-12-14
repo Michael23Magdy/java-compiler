@@ -1,0 +1,3 @@
+# Whitespace, alternatives, and repeated LHS definitions.
+Choice ::= 'red' | 'green' | 'blue'
+Choice ::= 'white'

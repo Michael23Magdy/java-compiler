@@ -1,0 +1,1 @@
+Escapes ::= '\n' '\r' '\t' '\\' '\'' '#' # hash inside quotes is a terminal

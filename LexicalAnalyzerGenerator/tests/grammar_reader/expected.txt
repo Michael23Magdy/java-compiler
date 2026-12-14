@@ -1,0 +1,8 @@
+startSymbol: Program
+nonterminals: Body Header Item Program
+terminals: \n \' ; = \\ class id id_2 num {
+productions:
+  Body -> Item Body | \n | \\L
+  Header -> class id {
+  Item -> id = num ; | id_2 | \' | \\
+  Program -> Header Body

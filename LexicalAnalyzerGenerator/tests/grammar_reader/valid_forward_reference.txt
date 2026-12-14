@@ -1,0 +1,4 @@
+# Forward references are resolved after every LHS has been collected.
+Start_1 ::= Later_2 'token-class' | End
+Later_2 ::= 'literal' End
+End ::= \L

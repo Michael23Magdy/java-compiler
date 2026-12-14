@@ -1,0 +1,6 @@
+# Blank lines and comments are ignored. Quoted items are terminals.
+Program ::= Header Body
+Header ::= 'class' 'id' '{' # a trailing comment ends here
+Body ::= Item Body | '\n' | \L
+Item ::= 'id' '=' 'num' ';'
+Item ::= 'id_2' | '\'' | '\\'

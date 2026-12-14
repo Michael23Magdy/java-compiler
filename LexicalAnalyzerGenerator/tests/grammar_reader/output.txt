@@ -1,0 +1,55 @@
+=== input.txt (exit 0) ===
+startSymbol: Program
+nonterminals: Body Header Item Program
+terminals: \n \' ; = \\ class id id_2 num {
+productions:
+  Body -> Item Body | \n | \\L
+  Header -> class id {
+  Item -> id = num ; | id_2 | \' | \\
+  Program -> Header Body
+=== invalid_empty_alternative.txt (exit 1) ===
+grammar line 1: empty alternative; use \L for epsilon
+=== invalid_empty_grammar.txt (exit 1) ===
+grammar file contains no productions: /home/john/Downloads/java-compiler/LexicalAnalyzerGenerator/tests/grammar_reader/invalid_empty_grammar.txt
+=== invalid_empty_terminal.txt (exit 1) ===
+grammar line 1: empty quoted terminal is not allowed
+=== invalid_epsilon_mixed.txt (exit 1) ===
+grammar line 1: \L must be the only symbol in an alternative
+=== invalid_header.txt (exit 1) ===
+grammar line 1: expected NONTERMINAL ::= production
+=== invalid_missing_define.txt (exit 1) ===
+grammar line 1: expected NONTERMINAL ::= production
+=== invalid_second_define.txt (exit 1) ===
+grammar line 1: unexpected ::= in production
+=== invalid_trailing_bar.txt (exit 1) ===
+grammar line 1: empty alternative; use \L for epsilon
+=== invalid_undefined.txt (exit 1) ===
+grammar line 1: undefined nonterminal 'Missing' (quote terminals)
+=== invalid_unexpected_character.txt (exit 1) ===
+grammar line 1: unexpected character '@'
+=== invalid_unfinished_escape.txt (exit 1) ===
+grammar line 1: unfinished escape in quoted terminal
+=== invalid_unsupported_escape.txt (exit 1) ===
+grammar line 1: unsupported escape \q in quoted terminal
+=== invalid_unterminated_terminal.txt (exit 1) ===
+grammar line 1: unterminated quoted terminal
+=== valid_alternatives.txt (exit 0) ===
+startSymbol: Choice
+nonterminals: Choice
+terminals: blue green red white
+productions:
+  Choice -> red | green | blue | white
+=== valid_escapes_and_comment.txt (exit 0) ===
+startSymbol: Escapes
+nonterminals: Escapes
+terminals: \t \n \r # \' \\
+productions:
+  Escapes -> \n \r \t \\ \' #
+=== valid_forward_reference.txt (exit 0) ===
+startSymbol: Start_1
+nonterminals: End Later_2 Start_1
+terminals: literal token-class
+productions:
+  End -> \\L
+  Later_2 -> literal End
+  Start_1 -> Later_2 token-class | End
