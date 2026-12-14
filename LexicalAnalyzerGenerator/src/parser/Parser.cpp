@@ -3,10 +3,23 @@
 
 #include <ostream>
 #include <set>
+#include <type_traits>
 
 using namespace std;
 
 namespace compiler {
+
+// Keep the old table readable until ParsingTable.h switches to ParsingTableCell.
+template <typename Cell>
+static void readCell(const Cell& cell, bool& isSync, Production& production) {
+    if constexpr (is_same_v<Cell, Production>) {
+        isSync = cell.size() == 1 && cell[0] == "synch";
+        production = cell;
+    } else {
+        isSync = cell.isSync;
+        production = cell.production;
+    }
+}
 
 PredictiveParser::PredictiveParser(const Grammar& grammar, const TableBuildResult& table)
     : grammar_(grammar), table_(table) {}
@@ -26,8 +39,9 @@ GrammarSymbol PredictiveParser::getTerminal(const Token& token) const {
     return token.tokenClass;
 }
 
-void PredictiveParser::reportError(const string& message, ParseResult& result,
-                                   ostream& output) const {
+void PredictiveParser::reportError(const string& problem, const string& action,
+                                   ParseResult& result, ostream& output) const {
+    string message = problem + " Action: " + action;
     result.diagnostics.push_back(message);
     output << message << '\n';
 }
@@ -61,15 +75,15 @@ ParseResult PredictiveParser::parse(Lexer& lexer, std::ostream& derivationOutput
     ParseResult result;
 
     if (!table_.isLL1) {
-        reportError("Cannot parse: grammar is not LL(1).", result, diagnosticsOutput);
+        reportError("Grammar is not LL(1).", "Stopped before parsing.", result, diagnosticsOutput);
         for (const string& conflict : table_.conflicts) {
-            reportError(conflict, result, diagnosticsOutput);
+            reportError(conflict, "Rejected the conflicting table.", result, diagnosticsOutput);
         }
         return result;
     }
 
     if (grammar_.startSymbol.empty() || grammar_.nonterminals.count(grammar_.startSymbol) == 0) {
-        reportError("Invalid start symbol.", result, diagnosticsOutput);
+        reportError("Invalid start symbol.", "Stopped before parsing.", result, diagnosticsOutput);
         return result;
     }
 
@@ -89,59 +103,68 @@ ParseResult PredictiveParser::parse(Lexer& lexer, std::ostream& derivationOutput
         string position = "Line " + to_string(lookahead.line)
                         + ", column " + to_string(lookahead.column) + ": ";
 
-        //Both the stack and the input have ended.
+        // Both the stack and the input have ended.
         if (top == "$" && lookahead.isEOF()) {
             reachedEnd = true;
             break;
         }
 
-        //The stack is finished, but extra input remains.
+        // The stack is finished, but extra input remains.
         if (top == "$") {
-            reportError(position + "Extra token '" + lookahead.value + "' discarded.",
-                        result, diagnosticsOutput);
+            reportError(position + "Extra token '" + lookahead.value + "' after the program.",
+                        "Discarded '" + lookahead.value + "'.", result, diagnosticsOutput);
             lookahead = lexer.getNextToken();
             continue;
         }
 
-        //Match a terminal, or assume the expected terminal was missing.
+        string found = lookahead.isEOF() ? "end of input" : "'" + lookahead.value + "'";
+
+        // Match a terminal, or insert the missing terminal without advancing the lexer.
         if (grammar_.terminals.count(top) > 0) {
             stack.pop_back();
             if (top == input) {
                 matched.push_back(top);
                 lookahead = lexer.getNextToken();
             } else {
-                // Keep the current token
-                reportError(position + "Missing '" + top + "' before '" + lookahead.value
-                            + "', assumed inserted.", result, diagnosticsOutput);
+                reportError(position + "Missing '" + top + "' before " + found + ".",
+                            "Inserted '" + top + "' without consuming input.",
+                            result, diagnosticsOutput);
             }
             continue;
         }
 
-        //Missing table entry: discard the token and retry this nonterminal.
-        if (table_.cells.count(top) == 0 || table_.cells.at(top).count(input) == 0) {
+        // A missing entry has the same meaning as an empty, non-sync cell.
+        bool isSync = false;
+        Production production;
+        if (table_.cells.count(top) > 0 && table_.cells.at(top).count(input) > 0) {
+            readCell(table_.cells.at(top).at(input), isSync, production);
+        }
+
+        // Check synchronization first because a sync cell can have an empty production.
+        if (isSync) {
+            reportError(position + "Missing or invalid " + top + " before " + found + ".",
+                        "Popped " + top + " to synchronize without consuming input.",
+                        result, diagnosticsOutput);
+            stack.pop_back();
+            continue;
+        }
+
+        if (production.empty()) {
             if (lookahead.isEOF()) {
                 reportError(position + "Unexpected end of input while parsing " + top + ".",
+                            "Popped " + top + " because no input remains.",
                             result, diagnosticsOutput);
                 stack.pop_back();
             } else {
-                reportError(position + "Unexpected token '" + lookahead.value
-                            + "' while parsing " + top + ", discarded.", result, diagnosticsOutput);
+                reportError(position + "Unexpected token " + found + " while parsing " + top + ".",
+                            "Discarded " + found + " to retry " + top + ".",
+                            result, diagnosticsOutput);
                 lookahead = lexer.getNextToken();
             }
             continue;
         }
 
-        const Production& production = table_.cells.at(top).at(input);
-
-        //A FOLLOW token marked "synch", resume after this nonterminal.
-        if (production.size() == 1 && production[0] == "synch") {
-            reportError(position + "Missing or invalid " + top + " before '"
-                        + lookahead.value + "'.", result, diagnosticsOutput);
-            stack.pop_back();
-            continue;
-        }
-
-        //Expand the nonterminal. Push the right-hand side in reverse order.
+        // Expand the production in reverse order. Epsilon pushes nothing.
         stack.pop_back();
         for (int i = (int)production.size() - 1; i >= 0; i--) {
             if (production[i] != LAMBDA_STR) {
@@ -159,8 +182,8 @@ ParseResult PredictiveParser::parse(Lexer& lexer, std::ostream& derivationOutput
     for (size_t i = previousErrors; i < errors.size(); i++) {
         const LexicalError& error = errors[i];
         reportError("Lexical error at line " + to_string(error.line)
-                    + ", column " + to_string(error.column) + ": " + error.message,
-                    result, diagnosticsOutput);
+                    + ", column " + to_string(error.column) + ": " + error.message + ".",
+                    string("Lexer discarded '") + error.invalidChar + "'.", result, diagnosticsOutput);
     }
 
     result.accepted = reachedEnd && result.diagnostics.empty();

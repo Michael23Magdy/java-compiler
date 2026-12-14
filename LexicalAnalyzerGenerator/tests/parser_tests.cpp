@@ -2,6 +2,7 @@
 // g++ -std=c++17 -Iinclude tests/parser_tests.cpp src/parser/Parser.cpp src/{input,regex,automata,generator,lexer}/*.cpp -o /tmp/parser_tests
 // /tmp/parser_tests
 #include "parser/Parser.h"
+#include "common/Constants.h"
 #include "input/RulesReader.h"
 #include "input/RulesParser.h"
 #include "regex/RegexParser.h"
@@ -13,6 +14,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace std;
@@ -34,21 +36,35 @@ TransitionTable buildLexerTable() {
     return TransitionTable::fromDFA(DFAMinimizer().minimize(dfa));
 }
 
+// Allow the tests to run before and after the switch to ParsingTableCell.
+template <typename Cell>
+void setCell(Cell& cell, const Production& production, bool isSync = false) {
+    if constexpr (is_same_v<Cell, Production>) {
+        cell = isSync ? Production{"synch"} : production;
+    } else {
+        cell.isSync = isSync;
+        cell.production = production;
+    }
+}
+
 // Small grammar for testing Parser.cpp independently of the table builder.
 // P -> { L }
 // L -> id = E ; L | epsilon
 // E -> num | id
 TableBuildResult buildParsingTable() {
     TableBuildResult table;
-    table.cells["P"]["{"] = {"{", "L", "}"};
-    table.cells["L"]["id"] = {"id", "=", "E", ";", "L"};
-    table.cells["L"]["}"] = {"\\L"};
-    table.cells["E"]["num"] = {"num"};
-    table.cells["E"]["id"] = {"id"};
+    setCell(table.cells["P"]["{"], {"{", "L", "}"});
+    setCell(table.cells["L"]["id"], {"id", "=", "E", ";", "L"});
+    setCell(table.cells["L"]["}"], {LAMBDA_STR});
+    setCell(table.cells["E"]["num"], {"num"});
+    setCell(table.cells["E"]["id"], {"id"});
 
     // FOLLOW(P) contains $ and FOLLOW(E) contains the semicolon.
-    table.cells["P"]["$"] = {"synch"};
-    table.cells["E"][";"] = {"synch"};
+    setCell(table.cells["P"]["$"], {}, true);
+    setCell(table.cells["E"][";"], {}, true);
+
+    // This explicitly empty cell should discard '+' just like an absent entry.
+    setCell(table.cells["E"]["addop"], {});
     return table;
 }
 
@@ -81,6 +97,9 @@ bool runTest(const PredictiveParser& parser, Lexer& lexer, const TestCase& test)
     // Check that the printed diagnostics agree with the returned result.
     string messages;
     for (const string& message : result.diagnostics) {
+        if (message.find(" Action: ") == string::npos) {
+            passed = false;
+        }
         messages += message + "\n";
     }
     if (errors.str() != messages) {
@@ -129,23 +148,27 @@ int main() {
         {"Empty block uses epsilon", "{}", {}, "P\n{ L }\n{ }\n"},
 
         // Terminal mismatch: keep the next token.
-        {"Missing assignment operator", "{x 5;}", {"Missing '=' before '5'"}},
-        {"Missing semicolon", "{x=5 y=10;}", {"Missing ';' before 'y'"}},
+        {"Missing assignment operator", "{x 5;}", {"Missing '=' before '5'. Action: Inserted '='"}},
+        {"Missing semicolon", "{x=5 y=10;}", {"Missing ';' before 'y'. Action: Inserted ';'"}},
 
         // A synch entry pops E. An empty cell discards an input token.
-        {"Missing expression", "{x=;}", {"Missing or invalid E before ';'"},
+        {"Missing expression", "{x=;}", {"Missing or invalid E before ';'. Action: Popped E to synchronize"},
          "P\n{ L }\n{ id = E ; L }\n"},
+        {"Empty cell is not epsilon", "{x=+5;}", {"Unexpected token '+' while parsing E. Action: Discarded '+'"}},
+        {"Discard then synchronize", "{x=+;}", {"Discarded '+' to retry E", "Popped E to synchronize"}},
         {"Discard unexpected operators", "{x=+*/5;}",
-         {"Unexpected token '+'", "Unexpected token '*'", "Unexpected token '/'"}},
+         {"Discarded '+'", "Discarded '*'", "Discarded '/'"}},
         {"Recover across multiple lines", "{x=;\ny 10;\nz=+7;\na=8;}",
          {"Missing or invalid E", "Line 2, column 3: Missing '='",
           "Line 3, column 3: Unexpected token '+'"}},
 
-        {"Unexpected EOF", "{x=", {"end of input while parsing E", "Missing ';'",
-                                   "end of input while parsing L", "Missing '}'"}},
-        {"Trailing input", "{} x", {"Extra token 'x'"}},
-        {"Empty input requires a block", "", {"Missing or invalid P"}},
-        {"Lexical error", "{x=@5;}", {"Lexical error at line 1, column 4"}},
+        {"Unexpected EOF", "{x=", {"end of input while parsing E. Action: Popped E",
+                                   "Missing ';' before end of input. Action: Inserted ';'",
+                                   "end of input while parsing L. Action: Popped L",
+                                   "Missing '}' before end of input. Action: Inserted '}'"}},
+        {"Trailing input", "{} x", {"Extra token 'x' after the program. Action: Discarded 'x'"}},
+        {"Empty input requires a block", "", {"Missing or invalid P before end of input. Action: Popped P"}},
+        {"Lexical error", "{x=@5;}", {"Unrecognized character. Action: Lexer discarded '@'"}},
         {"Previous lexical errors do not affect new input", "{x=5;}", {}}
     };
 
@@ -157,7 +180,7 @@ int main() {
     }
 
     // Change the table for cases that need a different grammar or an invalid setup.
-    table.cells["P"]["$"] = {};
+    setCell(table.cells["P"]["$"], {LAMBDA_STR});
     if (!runTest(parser, lexer, {"Nullable start symbol", "", {}, "P\n\\L\n"})) {
         failures++;
     }

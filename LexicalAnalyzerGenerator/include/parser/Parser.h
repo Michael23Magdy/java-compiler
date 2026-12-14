@@ -33,8 +33,8 @@ private:
                           const std::vector<GrammarSymbol>& stack,
                           ParseResult& result, std::ostream& output) const;
 
-    void reportError(const std::string& message, ParseResult& result,
-                     std::ostream& output) const;
+    void reportError(const std::string& problem, const std::string& action,
+                     ParseResult& result, std::ostream& output) const;
 };
 
 } // namespace compiler
