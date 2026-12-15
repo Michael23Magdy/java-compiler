@@ -6,6 +6,7 @@
 
 #include <iosfwd>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace compiler {
@@ -27,7 +28,8 @@ private:
     const Grammar& grammar_;
     const TableBuildResult& table_;
 
-    GrammarSymbol getTerminal(const Token& token) const;
+    // The terminals a token can match: its exact text and its token class.
+    std::pair<GrammarSymbol, GrammarSymbol> getTerminals(const Token& token) const;
 
     void recordDerivation(const std::vector<GrammarSymbol>& matched,
                           const std::vector<GrammarSymbol>& stack,

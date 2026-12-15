@@ -1,0 +1,7 @@
+# Spec: reserved symbols are written with a backslash.
+Expr ::= 'id' Rest
+Rest ::= '\|' 'id' Rest
+       | \= 'id' Rest
+       | \::= 'id' Rest
+       | \# 'id' Rest
+       | \L

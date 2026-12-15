@@ -1,0 +1,12 @@
+# Spec page 2: a production rule can be expanded over many lines.
+STATEMENT ::= DECLARATION
+            | IF
+            | ASSIGNMENT
+
+DECLARATION ::= 'int' 'id' ';'
+IF ::= 'if' '(' 'id' ')'
+       '{' STATEMENT '}'
+       'else' '{' STATEMENT '}'
+ASSIGNMENT ::=
+    'id' '=' 'num' ';'
+  | 'id' '=' 'id' ';'

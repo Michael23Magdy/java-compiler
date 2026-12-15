@@ -24,19 +24,22 @@ static void readCell(const Cell& cell, bool& isSync, Production& production) {
 PredictiveParser::PredictiveParser(const Grammar& grammar, const TableBuildResult& table)
     : grammar_(grammar), table_(table) {}
 
-GrammarSymbol PredictiveParser::getTerminal(const Token& token) const {
+// A token can stand for two grammar terminals: its exact text (for example '+' or ';')
+// and its token class (for example 'addop'). Both are returned, text first; when the
+// token has only one, both entries hold the same terminal.
+pair<GrammarSymbol, GrammarSymbol> PredictiveParser::getTerminals(const Token& token) const {
     if (token.isEOF()) {
-        return "$";
+        return {"$", "$"};
     }
     static const set<string> tokenClasses = {
         "id", "num", "assign", "addop", "mulop", "relop"
     };
 
     if (grammar_.terminals.count(token.value) > 0 && tokenClasses.count(token.value) == 0) {
-        return token.value;
+        return {token.value, token.tokenClass};
     }
 
-    return token.tokenClass;
+    return {token.tokenClass, token.tokenClass};
 }
 
 void PredictiveParser::reportError(const string& problem, const string& action,
@@ -99,7 +102,10 @@ ParseResult PredictiveParser::parse(Lexer& lexer, std::ostream& derivationOutput
 
     while (!stack.empty()) {
         string top = stack.back();
-        string input = getTerminal(lookahead);
+        // With the assignment's grammar, '+' is both the terminal '+' (SIGN ::= '+' | '-')
+        // and a token of class 'addop' (SIMPLE_EXPRESSION' ::= 'addop' TERM ...).
+        // The stack top decides which one the token is used as.
+        auto [asText, asClass] = getTerminals(lookahead);
         string position = "Line " + to_string(lookahead.line)
                         + ", column " + to_string(lookahead.column) + ": ";
 
@@ -122,7 +128,7 @@ ParseResult PredictiveParser::parse(Lexer& lexer, std::ostream& derivationOutput
         // Match a terminal, or insert the missing terminal without advancing the lexer.
         if (grammar_.terminals.count(top) > 0) {
             stack.pop_back();
-            if (top == input) {
+            if (top == asText || top == asClass) {
                 matched.push_back(top);
                 lookahead = lexer.getNextToken();
             } else {
@@ -134,10 +140,28 @@ ParseResult PredictiveParser::parse(Lexer& lexer, std::ostream& derivationOutput
         }
 
         // A missing entry has the same meaning as an empty, non-sync cell.
+        // Look up the cell for the token's text and for its class. A production wins over
+        // a synch cell, and the text wins when both have one; otherwise use whichever is set.
         bool isSync = false;
         Production production;
-        if (table_.cells.count(top) > 0 && table_.cells.at(top).count(input) > 0) {
-            readCell(table_.cells.at(top).at(input), isSync, production);
+        auto lookup = [&](const GrammarSymbol& terminal, bool& sync, Production& prod) {
+            sync = false;
+            prod.clear();
+            if (table_.cells.count(top) > 0 && table_.cells.at(top).count(terminal) > 0) {
+                readCell(table_.cells.at(top).at(terminal), sync, prod);
+            }
+        };
+        lookup(asText, isSync, production);
+        if (asClass != asText) {
+            bool classSync = false;
+            Production classProduction;
+            lookup(asClass, classSync, classProduction);
+            bool textHasProduction = !isSync && !production.empty();
+            bool classHasProduction = !classSync && !classProduction.empty();
+            if (!textHasProduction && (classHasProduction || (!isSync && classSync))) {
+                isSync = classSync;
+                production = classProduction;
+            }
         }
 
         // Check synchronization first because a sync cell can have an empty production.

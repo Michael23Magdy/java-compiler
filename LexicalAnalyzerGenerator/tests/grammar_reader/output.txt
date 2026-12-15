@@ -19,6 +19,10 @@ grammar line 1: \L must be the only symbol in an alternative
 grammar line 1: expected NONTERMINAL ::= production
 === invalid_missing_define.txt (exit 1) ===
 grammar line 1: expected NONTERMINAL ::= production
+=== invalid_multiline_trailing_bar.txt (exit 1) ===
+grammar line 3: empty alternative; use \L for epsilon
+=== invalid_multiline_undefined.txt (exit 1) ===
+grammar line 2: undefined nonterminal 'Missing' (quote terminals)
 === invalid_second_define.txt (exit 1) ===
 grammar line 1: unexpected ::= in production
 === invalid_trailing_bar.txt (exit 1) ===
@@ -31,6 +35,8 @@ grammar line 1: unexpected character '@'
 grammar line 1: unfinished escape in quoted terminal
 === invalid_unsupported_escape.txt (exit 1) ===
 grammar line 1: unsupported escape \q in quoted terminal
+=== invalid_unsupported_escape_unquoted.txt (exit 1) ===
+grammar line 1: unsupported escape \q outside quotes
 === invalid_unterminated_terminal.txt (exit 1) ===
 grammar line 1: unterminated quoted terminal
 === valid_alternatives.txt (exit 0) ===
@@ -39,6 +45,13 @@ nonterminals: Choice
 terminals: blue green red white
 productions:
   Choice -> red | green | blue | white
+=== valid_backslash_escapes.txt (exit 0) ===
+startSymbol: Expr
+nonterminals: Expr Rest
+terminals: # ::= = id |
+productions:
+  Expr -> id Rest
+  Rest -> | id Rest | = id Rest | ::= id Rest | # id Rest | \\L
 === valid_escapes_and_comment.txt (exit 0) ===
 startSymbol: Escapes
 nonterminals: Escapes
@@ -53,3 +66,12 @@ productions:
   End -> \\L
   Later_2 -> literal End
   Start_1 -> Later_2 token-class | End
+=== valid_multiline.txt (exit 0) ===
+startSymbol: STATEMENT
+nonterminals: ASSIGNMENT DECLARATION IF STATEMENT
+terminals: ( ) ; = else id if int num { }
+productions:
+  ASSIGNMENT -> id = num ; | id = id ;
+  DECLARATION -> int id ;
+  IF -> if ( id ) { STATEMENT } else { STATEMENT }
+  STATEMENT -> DECLARATION | IF | ASSIGNMENT

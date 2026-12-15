@@ -17,3 +17,6 @@ CMakeCache.txt
 cmake_install.cmake
 Makefile.cmake
 LexicalAnalyzerGenerator/output/pipeline_test_table.txt
+
+# Phase 2 runner results
+phase2_output/
