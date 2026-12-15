@@ -21,11 +21,13 @@ CORE_SRCS = src/input/RulesReader.cpp \
 
 MAIN_SRC = src/main.cpp
 MAIN_BIN = $(BIN_DIR)/lexical_analyzer_generator
+PHASE2_SRCS = tests/phase2/run_parser.cpp $(wildcard src/parser/*.cpp) $(CORE_SRCS)
+PHASE2_BIN = $(BIN_DIR)/run_parser
 
 TEST_SRCS = tests/regex_tests.cpp tests/nfa_tests.cpp tests/dfa_tests.cpp tests/lexer_tests.cpp
 TEST_BINS = $(BIN_DIR)/regex_tests $(BIN_DIR)/nfa_tests $(BIN_DIR)/dfa_tests $(BIN_DIR)/lexer_tests
 
-.PHONY: all clean run tests test_regex test_nfa test_dfa test_lexer lab_tests lab_test
+.PHONY: all clean run run_phase2 tests test_regex test_nfa test_dfa test_lexer lab_tests lab_test
 
 all: $(MAIN_BIN) tests
 
@@ -51,6 +53,13 @@ $(BIN_DIR)/lexer_tests: tests/lexer_tests.cpp $(CORE_SRCS) | $(BIN_DIR)
 
 run: $(MAIN_BIN)
 	./$(MAIN_BIN) input/lexical_rules.txt input/test_program.java output/transition_table.txt output/tokens.txt
+
+$(PHASE2_BIN): $(PHASE2_SRCS) $(wildcard include/*/*.h) | $(BIN_DIR)
+	$(CXX) $(CXXFLAGS) $(PHASE2_SRCS) -o $@
+
+# A rejected input (exit 1) is a completed run. Build and setup failures still fail Make.
+run_phase2: $(PHASE2_BIN)
+	@./$(PHASE2_BIN) || test $$? -eq 1
 
 test_regex: $(BIN_DIR)/regex_tests
 	./$(BIN_DIR)/regex_tests
