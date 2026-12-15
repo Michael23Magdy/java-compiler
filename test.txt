@@ -5,7 +5,7 @@ TC2: 
 x int y; *  - ;
  
 Bonus:
-# S = 'a' S | 'b' X
-# X = Z 'c' | Z 'd' 
-# Y = Y 'e' | 'f'
-# Z = 'q'
+S ::= 'a' S | 'b' X
+X ::= Z 'c' | Z 'd'
+Y ::= Y 'e' | 'f'
+Z ::= 'q'
