@@ -10,7 +10,6 @@ struct FirstFollowSets {
 };
 class FirstFollow {
 public:
-    // TODO(Member 2): Compute fixed-point FIRST and FOLLOW; represent epsilon as "\\L" and EOF as "$".
     FirstFollowSets compute(const Grammar& grammar) const;
 };
 }
