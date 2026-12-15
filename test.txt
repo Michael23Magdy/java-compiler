@@ -1,0 +1,11 @@
+TC1:
+int x; while (x<5){x=x+1;}
+ 
+TC2: 
+x int y; *  - ;
+ 
+Bonus:
+# S = 'a' S | 'b' X
+# X = Z 'c' | Z 'd' 
+# Y = Y 'e' | 'f'
+# Z = 'q'

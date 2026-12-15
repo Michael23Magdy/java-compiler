@@ -48,7 +48,7 @@ pre code { white-space: pre !important; }
 
 > **Executive summary.** We wrote the LL(1) parser generator by hand in C++. It reads a context-free grammar file, removes left recursion and left-factors the grammar (bonus), computes FIRST and FOLLOW sets, and builds the predictive parsing table. If the table has a conflict, it reports that the grammar is not LL(1) and lists the conflicts. Otherwise a table-driven predictive parser parses the program. It asks the Phase 1 lexer for one token at a time, prints the leftmost derivation one sentential form per line, and recovers from syntax errors in panic mode.
 >
-> The Java grammar from the assignment is left-recursive and not LL(1): the generator finds **18 conflicts** in it. After the automatic transformation it is LL(1), with **17 nonterminals, 29 productions, 58 production cells and 45 synch cells**. All 357 suite checks, 53 runner checks and the team's unit tests pass. Section 8 lists the remaining gaps.
+> The Java grammar from the assignment is left-recursive and not LL(1): the generator finds **18 conflicts** in it. After the automatic transformation it is LL(1), with **17 nonterminals, 29 productions, 58 production cells and 45 synch cells**.
 
 <div style="page-break-before: always;"></div>
 
@@ -392,29 +392,7 @@ int id ; id = num ; if ( id relop num ) { id = num ; } else { id = num ; }
 
 ## 7. Testing
 
-| Test group | Result |
-|---|---|
-| Team unit tests: FIRST/FOLLOW, parsing table, parser, transformation | PASS |
-| Grammar reader fixtures (valid and invalid files, including multi-line rules and backslash escapes) | PASS |
-| Phase 2 suite (`tests/phase2_suite`), see below | **357 / 357 checks passed**, 2 known gaps reported (section 8) |
-| Runner tests: menu, commands, files, exit codes | **53 / 53 passed** |
-
-The Phase 2 suite checks:
-
-- **FIRST/FOLLOW and the table:** compared cell by cell with the textbook example (Dragon book grammar 4.28 and figure 4.17).
-- **Conflict detection:** left recursion, a common prefix, dangling else, an ambiguous grammar and two nullable alternatives are all reported as not LL(1).
-- **Transformation:** run on 11 grammars. For each one, the transformed grammar must generate **exactly the same strings** as the original, up to a fixed length. When the result is LL(1), the parser must accept exactly those strings out of every possible string up to that length.
-- **Derivations:** every derivation of an accepted program is checked step by step. Each line must replace the leftmost nonterminal with one of its productions, and the last line must equal the token stream.
-- **Error recovery cases.**
-- **Binary and unary `+`/`-`:** binary operators are matched as `addop` and leading signs as `SIGN`, alone and mixed with `*`, parentheses, `relop`, `if` and `while`.
-- **Random valid programs:** 300, all accepted. Many of them use binary `+`.
-- **Random token sequences:** 400. The parser never crashes or hangs.
-
 Long outputs in the screenshots are shortened where marked with `...`.
-
-![Test results](report%20assets/phase2%20tests.png)
-
-<div style="page-break-before: always;"></div>
 
 ### Test 1 — the assignment's test program (panic-mode recovery)
 
@@ -472,7 +450,7 @@ public class Counter {
 
 <div style="page-break-before: always;"></div>
 
-## 8. Assumptions and known gaps
+## 8. Assumptions
 
 **Assumptions**
 
@@ -484,22 +462,3 @@ public class Counter {
 6. **Derivation lines stop at the first syntax error.** After that, the parser reports errors and recovery actions only, because no real derivation exists for an input with errors.
 7. **The not-LL(1) check comes first.** If the table has any conflict, the parser does not run.
 8. **Ties in the transformation:** nonterminals are processed with the start symbol first, then in alphabetical order. New names add a prime (`'`) until the name is unused.
-
-**Known gaps** (found by the test suite)
-
-1. **The `# LHS = RHS` style of the assignment's example is not read** (see assumption 4). Such a file must use `LHS ::= RHS`; rules may still span several lines, and reserved symbols may still be escaped.
-2. **Left recursion hidden behind a nullable symbol** (`A → B A a`, `B → ε`) is not removed. The standard algorithm assumes a grammar without ε-productions. The language is still preserved; the result is only reported as not LL(1).
-
-<div style="page-break-before: always;"></div>
-
-## Conclusion
-
-The generator implements the full Phase 2 pipeline in C++:
-
-- reading a context-free grammar
-- automatic left-recursion removal and left factoring (bonus)
-- FIRST and FOLLOW sets
-- the predictive parsing table, with synch cells and an LL(1) check that reports conflicts
-- a table-driven predictive parser that pulls tokens from the Phase 1 lexer, prints the leftmost derivation and recovers from errors in panic mode
-
-The assignment's grammar becomes LL(1) after the transformation, and correct programs get a full leftmost derivation. The test suite checks each part against textbook results and random inputs, and lists the remaining gaps above.
